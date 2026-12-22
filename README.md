@@ -1,77 +1,55 @@
-# MysteryBox Store — GitHub + Supabase + Cloudflare Workers
+# MysteryBox Customer + Admin Portal
 
-This project replaces the old sandbox ticket demo with a Mystery Box storefront and a manual bKash/Nagad payment-verification workflow.
+এই প্রজেক্টটি আপনার দেওয়া Login, My Account, Admin Orders, Customers এবং Website Settings স্ক্রিনশটের dark navy + gold ডিজাইন অনুসরণ করে তৈরি করা React/Vite starter website। Backend হিসেবে Supabase Auth ও PostgreSQL ব্যবহার করে।
 
-## Included features
-- Required email + password signup; full name, mobile number and delivery address are collected at registration.
-- Supabase email verification (keep Confirm email enabled in Supabase Auth).
-- Customer login, order history and issued-ticket history.
-- Mystery Box creation, editing, stock, price, description, image URL and launch/close from Admin Panel.
-- Exactly 100 pre-seeded serial numbers (`MB-000001` to `MB-000100`). Admin assigns serials to a box and enables/disables them.
-- Customer submits payment method, sender number and transaction ID. Order remains `pending_verification` until admin independently checks the wallet statement and approves it.
-- Approval issues one enabled, assigned, unused serial via a database function with row locking.
-- Admin controls bKash/Nagad display numbers, site notice, announcement serial/date/message and publishing.
+## 1) Supabase সেটআপ
+1. https://supabase.com এ project তৈরি করুন।
+2. Project > SQL Editor খুলে `supabase/schema.sql` সম্পূর্ণ রান করুন।
+3. Project Settings > API থেকে Project URL এবং anon/publishable key নিন।
+4. `.env.example` কপি করে `.env` নামে রাখুন এবং মান বসান:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+5. Supabase Authentication > URL Configuration-এ আপনার deployed website URL এবং local `http://localhost:5173` Redirect URL যোগ করুন।
 
-## Important payment limitation
-This is **manual payment verification**, not a bKash/Nagad API or automatic gateway. A submitted transaction ID is not proof of payment. Admin must verify the amount, sender and transaction in the official wallet app before approving. Never collect wallet PINs or OTPs. For automated checkout, use an approved merchant integration.
-
-The ticket/weekly-announcement concept may be subject to local promotion, lottery, consumer and payment-provider rules. A lawyer's informal opinion is not a formal legal clearance. Confirm the applicable requirements before accepting public payments. Make sure each Mystery Box is a real product sale and publish accurate contents/category, value, delivery, refund and fulfillment terms. This software does not certify legal compliance.
-
-## 1. Supabase setup
-1. Create a Supabase project.
-2. Open **SQL Editor** and run all of `supabase/schema.sql`.
-3. In **Authentication → Providers → Email**, enable Email provider and keep **Confirm email** enabled.
-4. In **Authentication → URL Configuration**, set your deployed site URL and allowed redirect URLs.
-5. Copy Project URL, anon/publishable key and service-role secret from Project Settings → API.
-
-## 2. Configure Cloudflare Worker secrets
-Install Node.js 18+ then run:
-
+## 2) লোকাল রান
 ```bash
 npm install
-npx wrangler login
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_ANON_KEY
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+cp .env.example .env
+# .env-এ Supabase URL ও key বসান
+npm run dev
 ```
+তারপর browser-এ `http://localhost:5173` খুলুন।
 
-Paste the matching Supabase values when prompted. The service-role secret must stay in Cloudflare Worker secrets only. Never put it in browser code, GitHub, or a committed `.env` file.
-
-Run locally with `npm run dev`; deploy with `npm run deploy`.
-
-## 3. Connect GitHub
-1. Create/open your GitHub repository.
-2. Upload the project contents (the `public` folder, `supabase` folder, `worker.js`, `wrangler.toml`, `package.json`, and this README) to the repository root.
-3. Commit and push.
-4. Deploy the Worker from a trusted local environment using Wrangler. You can later add a GitHub Actions deployment workflow with a protected `CLOUDFLARE_API_TOKEN` secret.
-
-## 4. Create the first Admin
-1. Register on your deployed website using your own email and verify it.
-2. Sign in once so Supabase creates your profile.
-3. In Supabase → Authentication → Users, copy your user's UUID.
-4. Run in Supabase SQL Editor:
-
+## 3) নিজের account-কে Admin করুন
+1. ওয়েবসাইটে Register করে নিজের account তৈরি করুন।
+2. Supabase Dashboard > Authentication > Users থেকে নিজের user UUID কপি করুন।
+3. SQL Editor-এ চালান:
 ```sql
 update public.profiles
 set role = 'admin'
-where id = 'PASTE_YOUR_AUTH_USER_UUID_HERE';
+where id = 'YOUR-USER-UUID';
 ```
+4. Logout করে আবার Login করুন। `/admin` পেজে Admin Control Panel পাবেন।
 
-5. Sign out and sign in again, then open Admin.
+## 4) GitHub + Vercel deploy
+1. GitHub-এ নতুন repository তৈরি করে এই project-এর সব ফাইল push করুন।
+2. Vercel-এ `Add New > Project` থেকে GitHub repository import করুন।
+3. Framework: Vite, Build command: `npm run build`, Output directory: `dist`।
+4. Vercel Project Settings > Environment Variables-এ Supabase URL এবং anon key যোগ করুন।
+5. Deploy করুন। Supabase Auth URL Configuration-এ Vercel domain যোগ করুন।
 
-The public registration form does not accept a role. Do not grant admin to customers.
+## বর্তমান ফিচার
+- Email/password registration, login, password reset email
+- Customer account profile ও order history
+- Admin overview: customer, order ও paid order count
+- Mystery box create ও draft থেকে live launch
+- Orders/payment list; admin manual payment verify (paid) বা reject
+- Customer list
+- bKash/Nagad নম্বর ও website notice settings
+- Supabase Row Level Security policies
 
-## 5. Launch your first Mystery Box
-1. In Admin → Website Settings, enter the bKash and Nagad receiving numbers and a clear site notice.
-2. In Admin → Mystery Boxes, create a box, add a truthful product description, price and stock, then tick Launch.
-3. In Admin → 100 Serials, assign serial numbers to that box and enable the ones you want available.
-4. Customers register, select a box, send money manually, then submit sender number and transaction ID.
-5. Verify payment in your official wallet app. Only then click **Approve & Issue Ticket**. The database function assigns the next available serial for that box.
-6. In Admin → Announcement, set the winning serial, announcement date, message and publish status.
-
-## Security / deployment notes
-- Supabase service-role key is only read by the Worker and is never sent to the browser.
-- Admin routes validate the signed-in user's database role on the server.
-- RLS is enabled; customers can read only their own orders/tickets. No customer-side write policies are provided for orders, tickets, serial pool or admin settings.
-- The SQL `approve_order_issue_ticket` function locks the order and serial row to prevent the same serial being issued twice.
-- Before public launch, test email confirmation, concurrent orders, refunds, stock reconciliation, backups, rate limits, admin MFA and the complete order-to-delivery process. Obtain an independent security review.
+## গুরুত্বপূর্ণ
+- এই সংস্করণে bKash/Nagad payment gateway স্বয়ংক্রিয়ভাবে যুক্ত নয়। Customer payment করে transaction ID দিলে order insert flow যোগ করার জন্য আলাদা checkout form লাগবে; admin এখানে manual verification করে।
+- `anon` key frontend-এ ব্যবহার করা স্বাভাবিক; **service_role key কখনো frontend বা GitHub-এ দেবেন না**।
+- Admin role শুধু trusted account-কে দিন। Public registration থেকে role পরিবর্তনের অনুমতি নেই।
+- Screenshot অনুযায়ী customer order display ও admin verification UI আছে; ticket allocation, 1st–5th prize draw, automated payment API এবং winner selection এখনো implement করা হয়নি।
