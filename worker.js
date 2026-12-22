@@ -69,10 +69,9 @@ async function route(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;if(m===
  if(p==='/api/admin/order/reject'&&m==='POST'){
   await adminOf(r,e);const b=await body(r);const out=await sb(e,'/rest/v1/rpc/reject_order_restore_stock',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({p_order_id:b.order_id,p_reason:String(b.reason||'Payment could not be verified')})},true);return json({order:out});
  }
- if(p==='/api/admin/announcement'&&m==='POST'){
-  await adminOf(r,e);const b=await body(r);if(!b.winning_serial||!b.announcement_at)throw Error('Serial and announcement date required');
-  const serial=await sb(e,`/rest/v1/serial_pool?serial=eq.${q(b.winning_serial)}&select=id`,{},true);if(!serial.length)throw Error('Serial not found in fixed 100');const issued=await sb(e,`/rest/v1/issued_tickets?serial_id=eq.${serial[0].id}&select=id`,{},true);if(!issued.length)throw Error('এই Serial এখনো কোনো customer-কে issue করা হয়নি');
-  const rows=await sb(e,'/rest/v1/announcements',{method:'POST',headers:{'content-type':'application/json','prefer':'return=representation'},body:JSON.stringify({box_id:b.box_id||null,winning_serial:b.winning_serial,announcement_at:b.announcement_at,message:String(b.message||'').slice(0,500),is_published:!!b.is_published})},true);return json({announcement:rows[0]},201);
+ if(p==='/api/admin/announcement'&&(m==='POST'||m==='PUT')){
+  await adminOf(r,e);const b=await body(r);if(!b.message||!b.announcement_at)throw Error('Message and date required');
+  const rows=await sb(e,'/rest/v1/announcements'+(m==='PUT'?`?id=eq.${q(b.id)}`:''),{method:m==='PUT'?'PATCH':'POST',headers:{'content-type':'application/json','prefer':'return=representation'},body:JSON.stringify({winning_serial:'',announcement_at:b.announcement_at,message:String(b.message).slice(0,500),is_published:!!b.is_published})},true);return json({announcement:rows[0]});
  }
  if(p==='/api/admin/settings'&&m==='PUT'){
   await adminOf(r,e);const b=await body(r);const rows=await sb(e,'/rest/v1/site_settings?id=eq.1',{method:'PATCH',headers:{'content-type':'application/json','prefer':'return=representation'},body:JSON.stringify({bkash_number:String(b.bkash_number||''),nagad_number:String(b.nagad_number||''),site_notice:String(b.site_notice||'').slice(0,1000),updated_at:new Date().toISOString()})},true);return json({settings:rows[0]});
