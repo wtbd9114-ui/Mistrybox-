@@ -57,10 +57,11 @@ async function route(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;if(m===
  }
  if(p==='/api/admin/serials'&&m==='PUT'){
   await adminOf(r,e);const b=await body(r);if(!Array.isArray(b.serials)||b.serials.length>100)throw Error('Select serials');
-  // Replace assignments only for serials not already issued; issued tickets remain immutable.
-  for(const x of b.serials){const issued=await sb(e,`/rest/v1/issued_tickets?serial_id=eq.${Number(x.id)}&select=id`,{},true);if(issued.length)continue;
-   await sb(e,`/rest/v1/serial_pool?id=eq.${Number(x.id)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({box_id:x.box_id||null,is_enabled:!!x.is_enabled})},true);
-  }return json({saved:true});
+  // Few grouped requests: Cloudflare limits subrequests per call. Issued serials stay unchanged.
+  const issued=await sb(e,'/rest/v1/issued_tickets?select=serial_id',{},true);const used=new Set(issued.map(t=>t.serial_id));const groups=new Map();
+  for(const x of b.serials){if(used.has(Number(x.id)))continue;const k=JSON.stringify({box_id:x.box_id||null,is_enabled:!!x.is_enabled});if(!groups.has(k))groups.set(k,[]);groups.get(k).push(Number(x.id));}
+  for(const [k,ids] of groups)await sb(e,`/rest/v1/serial_pool?id=in.(${ids.join(',')})`,{method:'PATCH',headers:{'content-type':'application/json'},body:k},true);
+  return json({saved:true});
  }
  if(p==='/api/admin/order/approve'&&m==='POST'){
   await adminOf(r,e);const b=await body(r);const out=await sb(e,'/rest/v1/rpc/approve_order_issue_ticket',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({p_order_id:b.order_id})},true);return json({result:out});
